@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feature/laravel-routing-controllers
+      - feature/eloquent-migrations-relations
   pull_request:
     branches:
       - main
@@ -30,10 +31,18 @@ jobs:
       - name: Prepare Laravel environment
         run: |
           cp .env.example .env
+          touch database/database.sqlite
           php artisan key:generate
+
+      - name: Run database migrations and seeders
+        env:
+          DB_CONNECTION: sqlite
+          DB_DATABASE: ${{ github.workspace }}/database/database.sqlite
+        run: php artisan migrate --seed --force
 
       - name: Check code style with Pint
         run: ./vendor/bin/pint --test
 
       - name: Run Laravel tests
         run: php artisan test
+

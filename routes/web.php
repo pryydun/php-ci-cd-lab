@@ -2,8 +2,12 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CartController;
+use App\Http\Controllers\CategoryController;
+use App\Http\Controllers\OrderController;
 use App\Http\Controllers\ProductController;
+use App\Http\Controllers\ProductVariantController;
 use Illuminate\Support\Facades\Route;
 
 // Перевірка стану вебзастосунку
@@ -14,24 +18,116 @@ Route::get('/health', function () {
     ]);
 })->name('health');
 
-// Група маршрутів для товарів
+// Маршрути товарів
 Route::prefix('products')->name('products.')->group(function () {
-
-    // Отримання всіх товарів
     Route::get('/', [ProductController::class, 'index'])
         ->name('index');
 
-    // Створення нового товару із перевіркою доступу
-    Route::post('/', [ProductController::class, 'store'])
-        ->middleware('product.access')
-        ->name('store');
-
-    // Отримання товару за ID
     Route::get('/{id}', [ProductController::class, 'show'])
         ->whereNumber('id')
         ->name('show');
+
+    Route::middleware('product.access')->group(function () {
+        Route::post('/', [ProductController::class, 'store'])
+            ->name('store');
+
+        Route::patch('/{id}', [ProductController::class, 'update'])
+            ->whereNumber('id')
+            ->name('update');
+
+        Route::delete('/{id}', [ProductController::class, 'destroy'])
+            ->whereNumber('id')
+            ->name('destroy');
+    });
 });
 
-// Перегляд кошика покупця
-Route::get('/cart', [CartController::class, 'index'])
-    ->name('cart.index');
+// Маршрути категорій
+Route::prefix('categories')->name('categories.')->group(function () {
+    Route::get('/', [CategoryController::class, 'index'])
+        ->name('index');
+
+    Route::get('/{id}', [CategoryController::class, 'show'])
+        ->whereNumber('id')
+        ->name('show');
+
+    Route::middleware('auth')->group(function () {
+        Route::post('/', [CategoryController::class, 'store'])
+            ->name('store');
+
+        Route::patch('/{id}', [CategoryController::class, 'update'])
+            ->whereNumber('id')
+            ->name('update');
+
+        Route::delete('/{id}', [CategoryController::class, 'destroy'])
+            ->whereNumber('id')
+            ->name('destroy');
+    });
+});
+
+// Маршрути варіантів товарів
+Route::prefix('variants')->name('variants.')->group(function () {
+    Route::get('/', [ProductVariantController::class, 'index'])
+        ->name('index');
+
+    Route::get('/{id}', [ProductVariantController::class, 'show'])
+        ->whereNumber('id')
+        ->name('show');
+
+    Route::middleware('auth')->group(function () {
+        Route::post('/', [ProductVariantController::class, 'store'])
+            ->name('store');
+
+        Route::patch('/{id}', [ProductVariantController::class, 'update'])
+            ->whereNumber('id')
+            ->name('update');
+
+        Route::patch('/{id}/stock', [ProductVariantController::class, 'updateStock'])
+            ->whereNumber('id')
+            ->name('stock');
+    });
+});
+
+// Маршрути кошика
+Route::middleware('auth')->prefix('cart')->name('cart.')->group(function () {
+    Route::get('/', [CartController::class, 'index'])
+        ->name('index');
+
+    Route::post('/', [CartController::class, 'store'])
+        ->name('store');
+
+    Route::patch('/', [CartController::class, 'update'])
+        ->name('update');
+});
+
+// Маршрути автентифікації
+Route::get('/login', [AuthController::class, 'token'])
+    ->name('login');
+
+Route::middleware('throttle:10,1')->group(function () {
+    Route::post('/register', [AuthController::class, 'register'])
+        ->name('register');
+
+    Route::post('/login', [AuthController::class, 'login'])
+        ->name('login.submit');
+});
+
+Route::post('/logout', [AuthController::class, 'logout'])
+    ->middleware('auth')
+    ->name('logout');
+
+// Маршрути замовлень
+Route::middleware('auth')->prefix('orders')->name('orders.')->group(function () {
+    Route::get('/', [OrderController::class, 'index'])
+        ->name('index');
+
+    Route::post('/', [OrderController::class, 'store'])
+        ->name('store');
+
+    Route::get('/{id}', [OrderController::class, 'show'])
+        ->whereNumber('id')
+        ->name('show');
+
+    Route::patch('/{id}/status', [OrderController::class, 'updateStatus'])
+        ->whereNumber('id')
+        ->name('status');
+});
