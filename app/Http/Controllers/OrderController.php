@@ -105,7 +105,14 @@ class OrderController extends Controller
                 ]);
             }
 
-            $cart->load('variants.product');
+            // Recheck after the cart lock: a concurrent checkout may have completed.
+            $existing = Order::where('checkout_key', $validated['checkout_key'])->first();
+            if ($existing !== null) {
+                abort_unless($existing->customer_id === $customer->id, 409);
+
+                return $existing;
+            }
+            $cart->load(['variants' => fn ($q) => $q->orderBy('product_variants.id')]);
 
             if ($cart->variants->isEmpty()) {
                 throw ValidationException::withMessages([
@@ -118,6 +125,7 @@ class OrderController extends Controller
 
             foreach ($cart->variants as $variant) {
                 $quantity = (int) $variant->pivot->quantity;
+                $variant = ProductVariant::with('product')->lockForUpdate()->findOrFail($variant->id);
 
                 if (! $variant->product->is_active
                     || $quantity < 1

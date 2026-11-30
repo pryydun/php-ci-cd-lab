@@ -18,11 +18,6 @@ return Application::configure(basePath: dirname(__DIR__))
             'product.access' => CheckProductAccess::class,
         ]);
 
-        // Тимчасове вимкнення CSRF для тестування POST-запитів
-        $middleware->validateCsrfTokens(except: [
-            'products',
-            'products/*',
-        ]);
     })
 
     ->withExceptions(function (Exceptions $exceptions) {
