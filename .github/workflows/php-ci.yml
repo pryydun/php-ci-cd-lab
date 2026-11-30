@@ -6,6 +6,7 @@ on:
       - main
       - feature/laravel-routing-controllers
       - feature/eloquent-migrations-relations
+      - feature/blade-views-forms
   pull_request:
     branches:
       - main
@@ -45,4 +46,3 @@ jobs:
 
       - name: Run Laravel tests
         run: php artisan test
-

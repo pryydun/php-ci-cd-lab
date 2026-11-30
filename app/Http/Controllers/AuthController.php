@@ -5,20 +5,24 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Models\Customer;
-use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
 {
-    public function token(): JsonResponse
+    public function token(Request $request)
     {
+        if (! $request->expectsJson()) {
+            return view('auth.login');
+        }
+
         return response()->json([
             'csrf_token' => csrf_token(),
         ]);
     }
 
-    public function register(Request $request): JsonResponse
+    public function register(Request $request)
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
@@ -39,6 +43,10 @@ class AuthController extends Controller
 
         $request->session()->regenerate();
 
+        if (! $request->expectsJson()) {
+            return redirect()->route('home')->with('success', 'Реєстрацію завершено.');
+        }
+
         return response()->json([
             'status' => 'registered',
             'data' => $customer->refresh(),
@@ -46,7 +54,7 @@ class AuthController extends Controller
         ], 201);
     }
 
-    public function login(Request $request): JsonResponse
+    public function login(Request $request)
     {
         $validated = $request->validate([
             'email' => ['required', 'email'],
@@ -57,6 +65,10 @@ class AuthController extends Controller
             $validated,
             ['is_active' => true]
         ))) {
+            if (! $request->expectsJson()) {
+                throw ValidationException::withMessages(['email' => 'Неправильні облікові дані.']);
+            }
+
             return response()->json([
                 'status' => 'error',
                 'message' => 'Неправильні облікові дані',
@@ -65,6 +77,10 @@ class AuthController extends Controller
 
         $request->session()->regenerate();
 
+        if (! $request->expectsJson()) {
+            return redirect()->intended(route('home'))->with('success', 'Ви увійшли до системи.');
+        }
+
         return response()->json([
             'status' => 'success',
             'data' => $request->user(),
@@ -72,12 +88,16 @@ class AuthController extends Controller
         ]);
     }
 
-    public function logout(Request $request): JsonResponse
+    public function logout(Request $request)
     {
         Auth::logout();
 
         $request->session()->invalidate();
         $request->session()->regenerateToken();
+
+        if (! $request->expectsJson()) {
+            return redirect()->route('home')->with('success', 'Ви вийшли із системи.');
+        }
 
         return response()->json([
             'status' => 'logged_out',

@@ -5,18 +5,25 @@ declare(strict_types=1);
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\CategoryController;
+use App\Http\Controllers\HealthController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProductVariantController;
+use App\Http\Controllers\Web\CartItemViewController;
+use App\Http\Controllers\Web\CartViewController;
+use App\Http\Controllers\Web\CatalogController;
+use App\Http\Controllers\Web\CategoryViewController;
+use App\Http\Controllers\Web\CustomerViewController;
+use App\Http\Controllers\Web\OrderItemViewController;
+use App\Http\Controllers\Web\OrderViewController;
+use App\Http\Controllers\Web\VariantViewController;
 use Illuminate\Support\Facades\Route;
 
+// Головна сторінка
+Route::view('/', 'home')->name('home');
+
 // Перевірка стану вебзастосунку
-Route::get('/health', function () {
-    return response()->json([
-        'status' => 'OK',
-        'timestamp' => now(),
-    ]);
-})->name('health');
+Route::get('/health', HealthController::class)->name('health');
 
 // Маршрути товарів
 Route::prefix('products')->name('products.')->group(function () {
@@ -130,4 +137,19 @@ Route::middleware('auth')->prefix('orders')->name('orders.')->group(function () 
     Route::patch('/{id}/status', [OrderController::class, 'updateStatus'])
         ->whereNumber('id')
         ->name('status');
+});
+
+// SSR-інтерфейс використовує ті самі моделі та зберігає попередні JSON-маршрути.
+Route::view('/register', 'auth.register')->name('register.form');
+Route::resource('catalog', CatalogController::class)->parameters(['catalog' => 'record']);
+Route::prefix('ui')->name('ui.')->group(function () {
+    Route::resource('categories', CategoryViewController::class)->parameters(['categories' => 'record']);
+    Route::resource('variants', VariantViewController::class)->parameters(['variants' => 'record']);
+    Route::middleware('auth')->group(function () {
+        Route::resource('customers', CustomerViewController::class)->parameters(['customers' => 'record']);
+        Route::resource('carts', CartViewController::class)->parameters(['carts' => 'record']);
+        Route::resource('cart-items', CartItemViewController::class)->parameters(['cart-items' => 'record']);
+        Route::resource('orders', OrderViewController::class)->parameters(['orders' => 'record']);
+        Route::resource('order-items', OrderItemViewController::class)->parameters(['order-items' => 'record']);
+    });
 });
