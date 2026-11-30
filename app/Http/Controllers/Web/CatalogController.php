@@ -5,12 +5,14 @@ namespace App\Http\Controllers\Web;
 use App\Models\Category;
 use App\Models\Product;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 
 class CatalogController extends WebController
 {
     public function index(Request $request)
     {
 
+        Gate::authorize('viewAny', Product::class);
         $query = Product::with(['category', 'variants']);
         if ($request->user()?->role !== 'admin') {
             $query->where('is_active', true);
@@ -49,6 +51,7 @@ class CatalogController extends WebController
     public function show(Request $request, Product $record)
     {
 
+        Gate::authorize('view', $record);
         $record->load(['category', 'variants']);
         abort_if($request->user()?->role !== 'admin' && ! $record->is_active, 404);
 
@@ -57,14 +60,14 @@ class CatalogController extends WebController
 
     public function create(Request $request)
     {
-        $this->admin($request);
+        Gate::authorize('create', Product::class);
 
         return view('catalog.create', ['record' => new Product, 'options' => $this->options()]);
     }
 
     public function store(Request $request)
     {
-        $this->admin($request);
+        Gate::authorize('create', Product::class);
         $data = $request->validate($this->rules());
         Product::create($data);
 
@@ -73,14 +76,14 @@ class CatalogController extends WebController
 
     public function edit(Request $request, Product $record)
     {
-        $this->admin($request);
+        Gate::authorize('update', $record);
 
         return view('catalog.edit', ['record' => $record, 'options' => $this->options()]);
     }
 
     public function update(Request $request, Product $record)
     {
-        $this->admin($request);
+        Gate::authorize('update', $record);
         $data = $request->validate($this->rules($record));
 
         $record->update($data);
@@ -90,7 +93,7 @@ class CatalogController extends WebController
 
     public function destroy(Request $request, Product $record)
     {
-        $this->admin($request);
+        Gate::authorize('delete', $record);
         $record->update(['is_active' => false]);
 
         return redirect()->route('catalog.index')->with('success', 'Запис архівовано.');

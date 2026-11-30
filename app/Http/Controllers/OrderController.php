@@ -9,6 +9,7 @@ use App\Models\ProductVariant;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -19,11 +20,7 @@ class OrderController extends Controller
     {
         $user = $request->user();
 
-        abort_unless(
-            $user->is_active
-                && in_array($user->role, ['admin', 'customer'], true),
-            403
-        );
+        Gate::forUser($user)->authorize('viewAny', Order::class);
 
         $query = Order::with('items.variant.product')
             ->latest('id');
@@ -43,18 +40,7 @@ class OrderController extends Controller
         $order = Order::with('items.variant.product')
             ->findOrFail((int) $id);
 
-        $user = $request->user();
-
-        abort_unless(
-            $user->is_active && (
-                $user->role === 'admin'
-                || (
-                    $user->role === 'customer'
-                    && $order->customer_id === $user->id
-                )
-            ),
-            403
-        );
+        Gate::forUser($request->user())->authorize('view', $order);
 
         return response()->json([
             'status' => 'success',
@@ -66,11 +52,8 @@ class OrderController extends Controller
     {
         $customer = $request->user();
 
-        abort_unless(
-            $customer->role === 'customer'
-                && $customer->is_active,
-            403
-        );
+        Gate::forUser($customer)->authorize('create', Order::class);
+        abort_unless($customer->role === 'customer', 403);
 
         $validated = $request->validate([
             'recipient_name' => ['required', 'string', 'max:255'],
@@ -203,11 +186,7 @@ class OrderController extends Controller
         Request $request,
         string $id
     ): JsonResponse {
-        abort_unless(
-            $request->user()->role === 'admin'
-                && $request->user()->is_active,
-            403
-        );
+        Gate::forUser($request->user())->authorize('update', Order::findOrFail((int) $id));
 
         $validated = $request->validate([
             'status' => [

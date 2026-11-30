@@ -7,6 +7,7 @@
 <dt>Адреса</dt><dd>{{ $record->default_address ?? '—' }}</dd>
 <dt>Код покупця</dt><dd>{{ $record->loyalty_code ?? '—' }}</dd>
 </dl>@if($record->cart)<p><a href="{{ route('ui.carts.show', $record->cart) }}">Кошик покупця</a></p>@endif @foreach($record->orders as $order)<p><a href="{{ route('ui.orders.show', $order) }}">Замовлення №{{ $order->id }}</a></p>@endforeach
-@if(auth()->user()?->role === 'admin')<a class="btn btn-primary" href="{{ route('ui.customers.edit', $record) }}">Редагувати</a><x-delete-form :action="route('ui.customers.destroy', $record)" />@endif
+@can('update', $record)<a class="btn btn-primary" href="{{ route('ui.customers.edit', $record) }}">Редагувати</a>@endcan
+@can('delete', $record)<x-delete-form :action="route('ui.customers.destroy', $record)" />@endcan
 <a class="btn btn-secondary" href="{{ route('ui.customers.index') }}">До списку</a>
 @endsection

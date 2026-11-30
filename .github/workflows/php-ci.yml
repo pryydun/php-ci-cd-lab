@@ -7,6 +7,7 @@ on:
       - feature/laravel-routing-controllers
       - feature/eloquent-migrations-relations
       - feature/blade-views-forms
+      - feature/api-sanctum-swagger
   pull_request:
     branches:
       - main
@@ -43,6 +44,9 @@ jobs:
 
       - name: Check code style with Pint
         run: ./vendor/bin/pint --test
+
+      - name: Generate OpenAPI documentation
+        run: php artisan l5-swagger:generate
 
       - name: Run Laravel tests
         run: php artisan test

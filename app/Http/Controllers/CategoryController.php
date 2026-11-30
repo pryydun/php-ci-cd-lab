@@ -7,13 +7,15 @@ namespace App\Http\Controllers;
 use App\Models\Category;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 
 class CategoryController extends Controller
 {
     public function index(): JsonResponse
     {
-        $categories = Category::with('products')
+        Gate::authorize('viewAny', Category::class);
+        $categories = Category::with(['products' => fn ($query) => $query->where('is_active', true)])
             ->where('is_active', true)
             ->get();
 
@@ -25,9 +27,11 @@ class CategoryController extends Controller
 
     public function show(string $id): JsonResponse
     {
-        $category = Category::with('products.variants')
+        $category = Category::with(['products' => fn ($query) => $query->where('is_active', true)->with('variants')])
             ->where('is_active', true)
             ->findOrFail((int) $id);
+
+        Gate::authorize('view', $category);
 
         return response()->json([
             'status' => 'success',
@@ -37,7 +41,7 @@ class CategoryController extends Controller
 
     public function store(Request $request): JsonResponse
     {
-        $this->checkAdmin($request);
+        Gate::authorize('create', Category::class);
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
@@ -56,9 +60,8 @@ class CategoryController extends Controller
 
     public function update(Request $request, string $id): JsonResponse
     {
-        $this->checkAdmin($request);
-
         $category = Category::findOrFail((int) $id);
+        Gate::authorize('update', $category);
 
         $validated = $request->validate([
             'name' => ['sometimes', 'string', 'max:255'],
@@ -82,9 +85,8 @@ class CategoryController extends Controller
 
     public function destroy(Request $request, string $id): JsonResponse
     {
-        $this->checkAdmin($request);
-
         $category = Category::findOrFail((int) $id);
+        Gate::authorize('delete', $category);
 
         $category->update([
             'is_active' => false,
@@ -93,14 +95,5 @@ class CategoryController extends Controller
         return response()->json([
             'status' => 'archived',
         ]);
-    }
-
-    private function checkAdmin(Request $request): void
-    {
-        abort_unless(
-            $request->user()?->role === 'admin'
-                && $request->user()?->is_active,
-            403
-        );
     }
 }

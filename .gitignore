@@ -27,3 +27,4 @@ yarn-error.log
 /.zed
 /temp_laravel/
 /legacy-php/vendor/
+/storage/api-docs/

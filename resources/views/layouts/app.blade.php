@@ -34,15 +34,17 @@
 <li class="nav-item"><a class="nav-link" href="{{ route($route) }}">{{ $label }}</a></li>
 @endforeach
 @auth
-@foreach(['ui.carts.index' => 'Кошики', 'ui.cart-items.index' => 'Позиції кошиків', 'ui.orders.index' => 'Замовлення', 'ui.order-items.index' => 'Позиції замовлень'] as $route => $label)
-<li class="nav-item"><a class="nav-link" href="{{ route($route) }}">{{ $label }}</a></li>
+@foreach(['ui.carts.index' => ['Кошики', \App\Models\Cart::class], 'ui.cart-items.index' => ['Позиції кошиків', \App\Models\CartItem::class], 'ui.orders.index' => ['Замовлення', \App\Models\Order::class], 'ui.order-items.index' => ['Позиції замовлень', \App\Models\OrderItem::class]] as $route => [$label, $model])
+@can('viewAny', $model)<li class="nav-item"><a class="nav-link" href="{{ route($route) }}">{{ $label }}</a></li>@endcan
 @endforeach
-@if(auth()->user()->role === 'admin')<li class="nav-item"><a class="nav-link" href="{{ route('ui.customers.index') }}">Покупці</a></li>@endif
+@can('viewAny', \App\Models\Customer::class)<li class="nav-item"><a class="nav-link" href="{{ route('ui.customers.index') }}">Покупці</a></li>@endcan
+<li class="nav-item"><span class="nav-link text-white">{{ auth()->user()->name }} · {{ auth()->user()->role === 'admin' ? 'Адміністратор' : 'Покупець' }}</span></li>
 <li class="nav-item"><form method="POST" action="{{ route('logout') }}">@csrf<button class="btn btn-outline-light">Вийти</button></form></li>
-@else
+@endauth
+@guest
 <li class="nav-item"><a class="nav-link" href="{{ route('login') }}">Увійти</a></li>
 <li class="nav-item"><a class="nav-link" href="{{ route('register.form') }}">Реєстрація</a></li>
-@endauth
+@endguest
 </ul>
         </div>
     </div>
@@ -73,7 +75,7 @@
 </main>
 
 <footer class="text-center text-muted py-4 mt-5">
-    Лабораторна робота №7 — Laravel Blade
+    Лабораторна робота №8 — Автентифікація та авторизація
 </footer>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js">

@@ -5,6 +5,7 @@
 <dt>Бренд</dt><dd>{{ $record->brand ?? '—' }}</dd>
 <dt>Опис</dt><dd>{{ $record->description ?? '—' }}</dd>
 </dl><p>Категорія: {{ $record->category?->name ?? 'Без категорії' }}</p>@foreach($record->variants as $v)<p><a href="{{ route('ui.variants.show', $v) }}">{{ $v->sku }}</a> — {{ $v->size }}, {{ $v->color }}, {{ $v->price }} грн; залишок {{ $v->stock }}</p>@endforeach
-@if(auth()->user()?->role === 'admin')<a class="btn btn-primary" href="{{ route('catalog.edit', $record) }}">Редагувати</a><x-delete-form :action="route('catalog.destroy', $record)" />@endif
+@can('update', $record)<a class="btn btn-primary" href="{{ route('catalog.edit', $record) }}">Редагувати</a>@endcan
+@can('delete', $record)<x-delete-form :action="route('catalog.destroy', $record)" />@endcan
 <a class="btn btn-secondary" href="{{ route('catalog.index') }}">До списку</a>
 @endsection
