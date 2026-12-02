@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\HealthController;
@@ -17,6 +16,7 @@ use App\Http\Controllers\Web\CustomerViewController;
 use App\Http\Controllers\Web\OrderItemViewController;
 use App\Http\Controllers\Web\OrderViewController;
 use App\Http\Controllers\Web\VariantViewController;
+use App\Http\Controllers\WebAuthController;
 use Illuminate\Support\Facades\Route;
 
 // Головна сторінка
@@ -107,18 +107,17 @@ Route::middleware('auth')->prefix('cart')->name('cart.')->group(function () {
 });
 
 // Маршрути автентифікації
-Route::get('/login', [AuthController::class, 'token'])
-    ->name('login');
+Route::middleware('guest')->group(function () {
+    Route::get('/login', [WebAuthController::class, 'token'])->name('login');
+    Route::view('/register', 'auth.register')->name('register.form');
 
-Route::middleware('throttle:10,1')->group(function () {
-    Route::post('/register', [AuthController::class, 'register'])
-        ->name('register');
-
-    Route::post('/login', [AuthController::class, 'login'])
-        ->name('login.submit');
+    Route::middleware('throttle:10,1')->group(function () {
+        Route::post('/register', [WebAuthController::class, 'register'])->name('register');
+        Route::post('/login', [WebAuthController::class, 'login'])->name('login.submit');
+    });
 });
 
-Route::post('/logout', [AuthController::class, 'logout'])
+Route::post('/logout', [WebAuthController::class, 'logout'])
     ->middleware('auth')
     ->name('logout');
 
@@ -140,11 +139,10 @@ Route::middleware('auth')->prefix('orders')->name('orders.')->group(function () 
 });
 
 // SSR-інтерфейс використовує ті самі моделі та зберігає попередні JSON-маршрути.
-Route::view('/register', 'auth.register')->name('register.form');
-Route::resource('catalog', CatalogController::class)->parameters(['catalog' => 'record']);
+Route::resource('catalog', CatalogController::class)->parameters(['catalog' => 'record'])->middlewareFor(['create', 'edit', 'update', 'destroy'], 'auth');
 Route::prefix('ui')->name('ui.')->group(function () {
-    Route::resource('categories', CategoryViewController::class)->parameters(['categories' => 'record']);
-    Route::resource('variants', VariantViewController::class)->parameters(['variants' => 'record']);
+    Route::resource('categories', CategoryViewController::class)->parameters(['categories' => 'record'])->middlewareFor(['create', 'edit', 'update', 'destroy'], 'auth');
+    Route::resource('variants', VariantViewController::class)->parameters(['variants' => 'record'])->middlewareFor(['create', 'edit', 'update', 'destroy'], 'auth');
     Route::middleware('auth')->group(function () {
         Route::resource('customers', CustomerViewController::class)->parameters(['customers' => 'record']);
         Route::resource('carts', CartViewController::class)->parameters(['carts' => 'record']);

@@ -4,13 +4,15 @@ namespace App\Http\Controllers\Web;
 
 use App\Models\Customer;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 
 class CustomerViewController extends WebController
 {
     public function index(Request $request)
     {
-        $this->admin($request);
+        Gate::authorize('viewAny', Customer::class);
         $query = Customer::with(['cart', 'orders']);
 
         $items = $query->latest('id')->paginate(10)->withQueryString();
@@ -20,7 +22,7 @@ class CustomerViewController extends WebController
 
     public function show(Request $request, Customer $record)
     {
-        $this->admin($request);
+        Gate::authorize('view', $record);
         $record->load(['cart', 'orders']);
 
         return view('customers.show', compact('record'));
@@ -28,14 +30,14 @@ class CustomerViewController extends WebController
 
     public function create(Request $request)
     {
-        $this->admin($request);
+        Gate::authorize('create', Customer::class);
 
         return view('customers.create', ['record' => new Customer, 'options' => $this->options()]);
     }
 
     public function store(Request $request)
     {
-        $this->admin($request);
+        Gate::authorize('create', Customer::class);
         $data = $request->validate($this->rules());
         Customer::create($data);
 
@@ -44,27 +46,35 @@ class CustomerViewController extends WebController
 
     public function edit(Request $request, Customer $record)
     {
-        $this->admin($request);
+        Gate::authorize('update', $record);
 
         return view('customers.edit', ['record' => $record, 'options' => $this->options()]);
     }
 
     public function update(Request $request, Customer $record)
     {
-        $this->admin($request);
+        Gate::authorize('update', $record);
         $data = $request->validate($this->rules($record));
         if (empty($data['password'])) {
             unset($data['password']);
         }
-        $record->update($data);
+        DB::transaction(function () use ($record, $data) {
+            $record->update($data);
+            if (isset($data['password']) || ! $record->is_active) {
+                $record->revokeApiTokens();
+            }
+        });
 
         return redirect()->route('ui.customers.index')->with('success', 'Запис успішно оновлено.');
     }
 
     public function destroy(Request $request, Customer $record)
     {
-        $this->admin($request);
-        $record->update(['is_active' => false]);
+        Gate::authorize('delete', $record);
+        DB::transaction(function () use ($record) {
+            $record->update(['is_active' => false]);
+            $record->revokeApiTokens();
+        });
 
         return redirect()->route('ui.customers.index')->with('success', 'Покупця деактивовано; історію збережено.');
     }

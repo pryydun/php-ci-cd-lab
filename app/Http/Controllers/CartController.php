@@ -10,6 +10,7 @@ use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
 class CartController extends Controller
@@ -28,6 +29,7 @@ class CartController extends Controller
     public function store(Request $request): JsonResponse
     {
         $customer = $this->customer($request);
+        Gate::forUser($customer)->authorize('create', Cart::class);
         $items = $this->validateItems($request);
 
         $cart = DB::transaction(function () use ($customer, $items) {
@@ -54,6 +56,7 @@ class CartController extends Controller
 
         $cart = DB::transaction(function () use ($customer, $items) {
             $cart = $customer->cart()->firstOrFail();
+            Gate::forUser($customer)->authorize('update', $cart);
 
             $this->syncItems($cart, $items);
 
@@ -66,13 +69,8 @@ class CartController extends Controller
     private function customer(Request $request): User
     {
         $user = $request->user();
-
-        abort_unless(
-            $user instanceof User
-                && $user->role === 'customer'
-                && $user->is_active,
-            403
-        );
+        Gate::forUser($user)->authorize('viewAny', Cart::class);
+        abort_unless($user instanceof User && $user->role === 'customer', 403);
 
         return $user;
     }

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Web;
 
 use App\Models\Category;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 
 class CategoryViewController extends WebController
@@ -11,6 +12,7 @@ class CategoryViewController extends WebController
     public function index(Request $request)
     {
 
+        Gate::authorize('viewAny', Category::class);
         $query = Category::with(['products']);
         if ($request->user()?->role !== 'admin') {
             $query->where('is_active', true);
@@ -24,6 +26,7 @@ class CategoryViewController extends WebController
     public function show(Request $request, Category $record)
     {
 
+        Gate::authorize('view', $record);
         $record->load(['products']);
         abort_if($request->user()?->role !== 'admin' && ! $record->is_active, 404);
 
@@ -32,14 +35,14 @@ class CategoryViewController extends WebController
 
     public function create(Request $request)
     {
-        $this->admin($request);
+        Gate::authorize('create', Category::class);
 
         return view('categories.create', ['record' => new Category, 'options' => $this->options()]);
     }
 
     public function store(Request $request)
     {
-        $this->admin($request);
+        Gate::authorize('create', Category::class);
         $data = $request->validate($this->rules());
         Category::create($data);
 
@@ -48,14 +51,14 @@ class CategoryViewController extends WebController
 
     public function edit(Request $request, Category $record)
     {
-        $this->admin($request);
+        Gate::authorize('update', $record);
 
         return view('categories.edit', ['record' => $record, 'options' => $this->options()]);
     }
 
     public function update(Request $request, Category $record)
     {
-        $this->admin($request);
+        Gate::authorize('update', $record);
         $data = $request->validate($this->rules($record));
 
         $record->update($data);
@@ -65,7 +68,7 @@ class CategoryViewController extends WebController
 
     public function destroy(Request $request, Category $record)
     {
-        $this->admin($request);
+        Gate::authorize('delete', $record);
         $record->update(['is_active' => false]);
 
         return redirect()->route('ui.categories.index')->with('success', 'Запис архівовано.');

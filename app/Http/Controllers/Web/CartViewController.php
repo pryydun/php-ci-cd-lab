@@ -7,6 +7,7 @@ use App\Models\Customer;
 use App\Models\ProductVariant;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -14,7 +15,7 @@ class CartViewController extends WebController
 {
     public function index(Request $request)
     {
-        $this->owner($request, $request->user()->id);
+        Gate::authorize('viewAny', Cart::class);
         $items = Cart::with(['customer', 'variants.product'])
             ->when($request->user()->role !== 'admin', fn ($q) => $q->where('customer_id', $request->user()->id))
             ->latest('id')->paginate(10);
@@ -24,7 +25,7 @@ class CartViewController extends WebController
 
     public function show(Request $request, Cart $record)
     {
-        $this->owner($request, $record->customer_id);
+        Gate::authorize('view', $record);
         $record->load(['customer', 'variants.product']);
 
         return view('carts.show', compact('record'));
@@ -32,21 +33,21 @@ class CartViewController extends WebController
 
     public function create(Request $request)
     {
-        $this->owner($request, $request->user()->id);
+        Gate::authorize('create', Cart::class);
 
         return $this->form($request, new Cart(['customer_id' => $request->user()->role === 'customer' ? $request->user()->id : null]), 'create');
     }
 
     public function edit(Request $request, Cart $record)
     {
-        $this->owner($request, $record->customer_id);
+        Gate::authorize('update', $record);
 
         return $this->form($request, $record, 'edit');
     }
 
     public function store(Request $request)
     {
-        $this->owner($request, $request->user()->id);
+        Gate::authorize('create', Cart::class);
         $this->save($request, new Cart);
 
         return redirect()->route('ui.carts.index')->with('success', 'Кошик успішно створено.');
@@ -54,7 +55,7 @@ class CartViewController extends WebController
 
     public function update(Request $request, Cart $record)
     {
-        $this->owner($request, $record->customer_id);
+        Gate::authorize('update', $record);
         $this->save($request, $record);
 
         return redirect()->route('ui.carts.index')->with('success', 'Кошик успішно оновлено.');
@@ -62,7 +63,7 @@ class CartViewController extends WebController
 
     public function destroy(Request $request, Cart $record)
     {
-        $this->owner($request, $record->customer_id);
+        Gate::authorize('delete', $record);
         $record->delete();
 
         return redirect()->route('ui.carts.index')->with('success', 'Кошик і його позиції видалено.');
@@ -87,7 +88,8 @@ class CartViewController extends WebController
             'variants.*' => ['required', 'integer', 'distinct', 'exists:product_variants,id'],
             'quantities' => ['required', 'array'],
         ]);
-        $this->owner($request, (int) $data['customer_id']);
+        Gate::authorize('update', new Cart(['customer_id' => (int) $data['customer_id']]));
+        abort_if($record->exists && $record->customer_id !== (int) $data['customer_id'], 403);
         DB::transaction(function () use ($record, $data, $request) {
             if ($record->exists) {
                 Cart::whereKey($record->id)->lockForUpdate()->firstOrFail();

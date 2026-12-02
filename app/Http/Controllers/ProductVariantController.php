@@ -4,15 +4,18 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Models\Product;
 use App\Models\ProductVariant;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 
 class ProductVariantController extends Controller
 {
     public function index(): JsonResponse
     {
+        Gate::authorize('viewAny', ProductVariant::class);
         $variants = ProductVariant::with('product.category')
             ->whereHas('product', function ($query) {
                 $query->where('is_active', true);
@@ -33,6 +36,8 @@ class ProductVariantController extends Controller
             })
             ->findOrFail((int) $id);
 
+        Gate::authorize('view', $variant);
+
         return response()->json([
             'status' => 'success',
             'data' => $variant,
@@ -41,7 +46,7 @@ class ProductVariantController extends Controller
 
     public function store(Request $request): JsonResponse
     {
-        $this->checkAdmin($request);
+        Gate::authorize('create', ProductVariant::class);
 
         $validated = $request->validate([
             'product_id' => ['required', 'integer', 'exists:products,id'],
@@ -52,6 +57,7 @@ class ProductVariantController extends Controller
             'stock' => ['required', 'integer', 'min:0'],
         ]);
 
+        Gate::authorize('update', Product::findOrFail($validated['product_id']));
         $variant = ProductVariant::create($validated);
 
         return response()->json([
@@ -62,9 +68,8 @@ class ProductVariantController extends Controller
 
     public function update(Request $request, string $id): JsonResponse
     {
-        $this->checkAdmin($request);
-
         $variant = ProductVariant::findOrFail((int) $id);
+        Gate::authorize('update', $variant);
 
         $validated = $request->validate([
             'sku' => [
@@ -89,9 +94,8 @@ class ProductVariantController extends Controller
 
     public function updateStock(Request $request, string $id): JsonResponse
     {
-        $this->checkAdmin($request);
-
         $variant = ProductVariant::findOrFail((int) $id);
+        Gate::authorize('update', $variant);
 
         $validated = $request->validate([
             'stock' => ['required', 'integer', 'min:0'],
@@ -105,14 +109,5 @@ class ProductVariantController extends Controller
             'status' => 'success',
             'data' => $variant,
         ]);
-    }
-
-    private function checkAdmin(Request $request): void
-    {
-        abort_unless(
-            $request->user()?->role === 'admin'
-                && $request->user()?->is_active,
-            403
-        );
     }
 }

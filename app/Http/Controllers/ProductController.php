@@ -9,6 +9,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 
 class ProductController extends Controller
@@ -16,6 +17,7 @@ class ProductController extends Controller
     // Отримання каталогу товарів із фільтрацією
     public function index(Request $request): JsonResponse
     {
+        Gate::authorize('viewAny', Product::class);
         $filters = $request->validate([
             'category_id' => ['nullable', 'integer', 'exists:categories,id'],
             'size' => ['nullable', 'string'],
@@ -90,6 +92,8 @@ class ProductController extends Controller
             ], 404);
         }
 
+        Gate::authorize('view', $product);
+
         return response()->json([
             'status' => 'success',
             'data' => $product,
@@ -99,7 +103,7 @@ class ProductController extends Controller
     // Створення товару та його варіантів
     public function store(Request $request): JsonResponse
     {
-        $this->checkAdmin($request);
+        Gate::authorize('create', Product::class);
 
         $validated = $request->validate([
             'category_id' => ['nullable', 'integer', 'exists:categories,id'],
@@ -168,9 +172,8 @@ class ProductController extends Controller
         Request $request,
         string $id
     ): JsonResponse {
-        $this->checkAdmin($request);
-
         $product = Product::findOrFail((int) $id);
+        Gate::authorize('update', $product);
 
         $validated = $request->validate([
             'category_id' => ['nullable', 'integer', 'exists:categories,id'],
@@ -196,9 +199,8 @@ class ProductController extends Controller
         Request $request,
         string $id
     ): JsonResponse {
-        $this->checkAdmin($request);
-
         $product = Product::findOrFail((int) $id);
+        Gate::authorize('delete', $product);
 
         $product->update([
             'is_active' => false,
@@ -207,15 +209,5 @@ class ProductController extends Controller
         return response()->json([
             'status' => 'archived',
         ]);
-    }
-
-    // Перевірка прав адміністратора
-    private function checkAdmin(Request $request): void
-    {
-        abort_unless(
-            $request->user()?->role === 'admin'
-                && $request->user()?->is_active,
-            403
-        );
     }
 }
