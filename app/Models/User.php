@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
+use Laravel\Sanctum\PersonalAccessToken;
 
 class User extends Authenticatable
 {
@@ -37,6 +38,14 @@ class User extends Authenticatable
             'password' => 'hashed',
             'is_active' => 'boolean',
         ];
+    }
+
+    public function revokeApiTokens(): void
+    {
+        // User and its Customer subclass represent the same account in users.
+        PersonalAccessToken::where('tokenable_id', $this->id)
+            ->whereIn('tokenable_type', [(new self)->getMorphClass(), (new Customer)->getMorphClass()])
+            ->delete();
     }
 
     public function cart(): HasOne

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Web;
 
 use App\Models\Customer;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 
@@ -57,7 +58,12 @@ class CustomerViewController extends WebController
         if (empty($data['password'])) {
             unset($data['password']);
         }
-        $record->update($data);
+        DB::transaction(function () use ($record, $data) {
+            $record->update($data);
+            if (isset($data['password']) || ! $record->is_active) {
+                $record->revokeApiTokens();
+            }
+        });
 
         return redirect()->route('ui.customers.index')->with('success', 'Запис успішно оновлено.');
     }
@@ -65,7 +71,10 @@ class CustomerViewController extends WebController
     public function destroy(Request $request, Customer $record)
     {
         Gate::authorize('delete', $record);
-        $record->update(['is_active' => false]);
+        DB::transaction(function () use ($record) {
+            $record->update(['is_active' => false]);
+            $record->revokeApiTokens();
+        });
 
         return redirect()->route('ui.customers.index')->with('success', 'Покупця деактивовано; історію збережено.');
     }

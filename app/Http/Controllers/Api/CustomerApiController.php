@@ -5,12 +5,10 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\CustomerResource;
 use App\Models\Customer;
-use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
-use Laravel\Sanctum\PersonalAccessToken;
 use OpenApi\Attributes as OA;
 
 class CustomerApiController extends Controller
@@ -116,7 +114,7 @@ class CustomerApiController extends Controller
         DB::transaction(function () use ($customer, $data) {
             $customer->update($data);
             if (isset($data['password']) || ! $customer->is_active) {
-                $this->revokeTokens($customer);
+                $customer->revokeApiTokens();
             }
         });
 
@@ -142,7 +140,7 @@ class CustomerApiController extends Controller
         DB::transaction(function () use ($customer) {
             // Preserve order history and revoke credentials on deactivation.
             $customer->update(['is_active' => false]);
-            $this->revokeTokens($customer);
+            $customer->revokeApiTokens();
         });
 
         return response()->noContent();
@@ -162,13 +160,5 @@ class CustomerApiController extends Controller
             'is_active' => ['sometimes', 'boolean'],
             'role' => ['prohibited'],
         ];
-    }
-
-    private function revokeTokens(Customer $customer): void
-    {
-        // Login resolves User, while Customer is a scoped User subclass.
-        PersonalAccessToken::where('tokenable_id', $customer->id)
-            ->whereIn('tokenable_type', [$customer->getMorphClass(), (new User)->getMorphClass()])
-            ->delete();
     }
 }

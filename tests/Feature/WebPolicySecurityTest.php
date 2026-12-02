@@ -10,6 +10,8 @@ use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Sanctum\PersonalAccessToken;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class WebPolicySecurityTest extends TestCase
@@ -166,5 +168,64 @@ class WebPolicySecurityTest extends TestCase
         ])->assertSessionHasErrors('password');
         $this->assertDatabaseMissing('users', ['email' => 'confirmation@example.test']);
         $this->assertGuest();
+    }
+
+    #[DataProvider('customerCredentialChanges')]
+    public function test_web_customer_credential_changes_permanently_revoke_real_bearer_tokens(string $change): void
+    {
+        $admin = $this->admin();
+        $customer = Customer::factory()->create(['password' => 'OldPassword123!']);
+        $tokens = [
+            $this->postJson('/api/v1/login', ['email' => $customer->email, 'password' => 'OldPassword123!'])
+                ->assertOk()->json('token'),
+            $customer->createToken('customer-model')->plainTextToken,
+        ];
+        $profile = $customer->only(['name', 'email']) + ['is_active' => true, 'password' => ''];
+
+        // A normal profile edit must preserve valid credentials.
+        $this->actingAs($admin, 'web')->put(route('ui.customers.update', $customer), $profile)
+            ->assertSessionHasNoErrors()->assertRedirect();
+        foreach ($tokens as $token) {
+            $this->app['auth']->forgetGuards();
+            $this->withToken($token)->getJson('/api/v1/customers/'.$customer->id)->assertOk();
+        }
+
+        $this->actingAs($admin, 'web');
+        if ($change === 'delete') {
+            $this->delete(route('ui.customers.destroy', $customer))->assertRedirect();
+        } else {
+            $data = array_replace($profile, $change === 'password'
+                ? ['password' => 'NewPassword123!']
+                : ['is_active' => false]);
+            $this->put(route('ui.customers.update', $customer), $data)
+                ->assertSessionHasNoErrors()->assertRedirect();
+        }
+
+        foreach ($tokens as $token) {
+            $this->assertNull(PersonalAccessToken::findToken($token));
+            $this->app['auth']->forgetGuards();
+            $this->withToken($token)->getJson('/api/v1/customers/'.$customer->id)->assertUnauthorized();
+        }
+
+        // Reactivation must not restore any previously revoked credentials.
+        if ($change !== 'password') {
+            $this->assertFalse($customer->fresh()->is_active);
+            $this->actingAs($admin, 'web')->put(route('ui.customers.update', $customer), $profile)
+                ->assertSessionHasNoErrors()->assertRedirect();
+            $this->assertTrue($customer->fresh()->is_active);
+            foreach ($tokens as $token) {
+                $this->app['auth']->forgetGuards();
+                $this->withToken($token)->getJson('/api/v1/customers/'.$customer->id)->assertUnauthorized();
+            }
+        }
+    }
+
+    public static function customerCredentialChanges(): array
+    {
+        return [
+            'password change' => ['password'],
+            'deactivation in edit form' => ['deactivate'],
+            'deactivation through delete' => ['delete'],
+        ];
     }
 }
