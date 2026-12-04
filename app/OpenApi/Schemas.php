@@ -10,6 +10,14 @@ use OpenApi\Attributes as OA;
     new OA\Property(property: 'description', type: 'string', example: 'Літній одяг'),
     new OA\Property(property: 'category_id', type: 'integer', example: 1),
     new OA\Property(property: 'is_active', type: 'boolean', example: true),
+    new OA\Property(property: 'price', description: 'Необов’язкова ціна типового SKU; ціна зберігається у product_variants.', type: 'number', minimum: 0),
+    new OA\Property(property: 'variants', description: 'SKU створюються атомарно разом із товаром.', type: 'array', minItems: 1, items: new OA\Items(type: 'object', required: ['sku', 'size', 'color', 'price', 'stock'], properties: [
+        new OA\Property(property: 'sku', type: 'string'),
+        new OA\Property(property: 'size', type: 'string'),
+        new OA\Property(property: 'color', type: 'string'),
+        new OA\Property(property: 'price', type: 'number', minimum: 0),
+        new OA\Property(property: 'stock', type: 'integer', minimum: 0),
+    ])),
 ])]
 #[OA\Schema(schema: 'ProductUpdate', type: 'object', properties: [
     new OA\Property(property: 'name', type: 'string', example: 'Лляна сукня'),

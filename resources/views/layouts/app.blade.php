@@ -38,7 +38,7 @@
 @can('viewAny', $model)<li class="nav-item"><a class="nav-link" href="{{ route($route) }}">{{ $label }}</a></li>@endcan
 @endforeach
 @can('viewAny', \App\Models\Customer::class)<li class="nav-item"><a class="nav-link" href="{{ route('ui.customers.index') }}">Покупці</a></li>@endcan
-<li class="nav-item"><span class="nav-link text-white">{{ auth()->user()->name }} · {{ auth()->user()->role === 'admin' ? 'Адміністратор' : 'Покупець' }}</span></li>
+<li class="nav-item"><span class="nav-link text-white">{{ auth()->user()->name }} · {{ auth()->user()->isAdmin() ? 'Адміністратор' : 'Покупець' }}</span></li>
 <li class="nav-item"><form method="POST" action="{{ route('logout') }}">@csrf<button class="btn btn-outline-light">Вийти</button></form></li>
 @endauth
 @guest
@@ -75,7 +75,7 @@
 </main>
 
 <footer class="text-center text-muted py-4 mt-5">
-    Лабораторна робота №8 — Автентифікація та авторизація
+    Лабораторна робота №9 — Архітектурний рефакторинг і моніторинг
 </footer>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js">

@@ -1,14 +1,14 @@
 <?php
 
-use App\Http\Controllers\Api\AuthController;
-use App\Http\Controllers\Api\CartApiController;
-use App\Http\Controllers\Api\CartItemApiController;
-use App\Http\Controllers\Api\CategoryApiController;
-use App\Http\Controllers\Api\CustomerApiController;
-use App\Http\Controllers\Api\OrderApiController;
-use App\Http\Controllers\Api\OrderItemApiController;
-use App\Http\Controllers\Api\ProductApiController;
-use App\Http\Controllers\Api\VariantApiController;
+use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\CartApiController;
+use App\Http\Controllers\Api\V1\CartItemApiController;
+use App\Http\Controllers\Api\V1\CategoryApiController;
+use App\Http\Controllers\Api\V1\CustomerApiController;
+use App\Http\Controllers\Api\V1\OrderApiController;
+use App\Http\Controllers\Api\V1\OrderItemApiController;
+use App\Http\Controllers\Api\V1\ProductApiController;
+use App\Http\Controllers\Api\V1\VariantApiController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->name('api.v1.')->group(function () {

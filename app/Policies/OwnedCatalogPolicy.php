@@ -25,7 +25,7 @@ abstract class OwnedCatalogPolicy extends StorePolicy
     public function update(User $user, Model $record): bool
     {
         // Pre-lab-8 records have no owner and remain administrable.
-        return $this->admin($user) && ($record->user_id === null || (int) $record->user_id === $user->id);
+        return $this->admin($user) && ($user->role === 'superadmin' || $record->user_id === null || (int) $record->user_id === $user->id);
     }
 
     public function delete(User $user, Model $record): bool
