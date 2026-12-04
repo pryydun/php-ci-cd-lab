@@ -2,97 +2,41 @@
 
 declare(strict_types=1);
 
-use App\Http\Controllers\CartController;
-use App\Http\Controllers\CategoryController;
-use App\Http\Controllers\HealthController;
-use App\Http\Controllers\OrderController;
-use App\Http\Controllers\ProductController;
-use App\Http\Controllers\ProductVariantController;
+use App\Http\Controllers\HealthCheckController;
+use App\Http\Controllers\Web\CartController;
 use App\Http\Controllers\Web\CartItemViewController;
 use App\Http\Controllers\Web\CartViewController;
 use App\Http\Controllers\Web\CatalogController;
+use App\Http\Controllers\Web\CategoryController;
 use App\Http\Controllers\Web\CategoryViewController;
 use App\Http\Controllers\Web\CustomerViewController;
+use App\Http\Controllers\Web\OrderController;
 use App\Http\Controllers\Web\OrderItemViewController;
 use App\Http\Controllers\Web\OrderViewController;
+use App\Http\Controllers\Web\ProductController;
+use App\Http\Controllers\Web\ProductVariantController;
+use App\Http\Controllers\Web\SentryDiagnosticController;
 use App\Http\Controllers\Web\VariantViewController;
-use App\Http\Controllers\WebAuthController;
+use App\Http\Controllers\Web\WebAuthController;
 use Illuminate\Support\Facades\Route;
 
 // Головна сторінка
 Route::view('/', 'home')->name('home');
 
 // Перевірка стану вебзастосунку
-Route::get('/health', HealthController::class)->name('health');
+Route::get('/health', HealthCheckController::class)->name('health');
+Route::get('/diagnostics/sentry', SentryDiagnosticController::class)
+    ->middleware(['auth', 'throttle:3,1'])->name('diagnostics.sentry');
 
-// Маршрути товарів
-Route::prefix('products')->name('products.')->group(function () {
-    Route::get('/', [ProductController::class, 'index'])
-        ->name('index');
-
-    Route::get('/{id}', [ProductController::class, 'show'])
-        ->whereNumber('id')
-        ->name('show');
-
-    Route::middleware('product.access')->group(function () {
-        Route::post('/', [ProductController::class, 'store'])
-            ->name('store');
-
-        Route::patch('/{id}', [ProductController::class, 'update'])
-            ->whereNumber('id')
-            ->name('update');
-
-        Route::delete('/{id}', [ProductController::class, 'destroy'])
-            ->whereNumber('id')
-            ->name('destroy');
-    });
-});
-
-// Маршрути категорій
-Route::prefix('categories')->name('categories.')->group(function () {
-    Route::get('/', [CategoryController::class, 'index'])
-        ->name('index');
-
-    Route::get('/{id}', [CategoryController::class, 'show'])
-        ->whereNumber('id')
-        ->name('show');
-
-    Route::middleware('auth')->group(function () {
-        Route::post('/', [CategoryController::class, 'store'])
-            ->name('store');
-
-        Route::patch('/{id}', [CategoryController::class, 'update'])
-            ->whereNumber('id')
-            ->name('update');
-
-        Route::delete('/{id}', [CategoryController::class, 'destroy'])
-            ->whereNumber('id')
-            ->name('destroy');
-    });
-});
-
-// Маршрути варіантів товарів
-Route::prefix('variants')->name('variants.')->group(function () {
-    Route::get('/', [ProductVariantController::class, 'index'])
-        ->name('index');
-
-    Route::get('/{id}', [ProductVariantController::class, 'show'])
-        ->whereNumber('id')
-        ->name('show');
-
-    Route::middleware('auth')->group(function () {
-        Route::post('/', [ProductVariantController::class, 'store'])
-            ->name('store');
-
-        Route::patch('/{id}', [ProductVariantController::class, 'update'])
-            ->whereNumber('id')
-            ->name('update');
-
-        Route::patch('/{id}/stock', [ProductVariantController::class, 'updateStock'])
-            ->whereNumber('id')
-            ->name('stock');
-    });
-});
+// Existing JSON URLs and names use resource declarations without Blade actions.
+Route::apiResource('products', ProductController::class)->only(['index', 'show'])
+    ->missing([ProductController::class, 'missing']);
+Route::apiResource('products', ProductController::class)->only(['store', 'update', 'destroy'])->middleware('product.access');
+Route::apiResource('categories', CategoryController::class)->only(['index', 'show']);
+Route::apiResource('categories', CategoryController::class)->only(['store', 'update', 'destroy'])->middleware('auth');
+Route::apiResource('variants', ProductVariantController::class)->only(['index', 'show']);
+Route::apiResource('variants', ProductVariantController::class)->only(['store', 'update'])->middleware('auth');
+Route::patch('variants/{variant}/stock', [ProductVariantController::class, 'updateStock'])->middleware('auth')->name('variants.stock');
 
 // Маршрути кошика
 Route::middleware('auth')->prefix('cart')->name('cart.')->group(function () {
@@ -129,12 +73,12 @@ Route::middleware('auth')->prefix('orders')->name('orders.')->group(function () 
     Route::post('/', [OrderController::class, 'store'])
         ->name('store');
 
-    Route::get('/{id}', [OrderController::class, 'show'])
-        ->whereNumber('id')
+    Route::get('/{order}', [OrderController::class, 'show'])
+        ->whereNumber('order')
         ->name('show');
 
-    Route::patch('/{id}/status', [OrderController::class, 'updateStatus'])
-        ->whereNumber('id')
+    Route::patch('/{order}/status', [OrderController::class, 'updateStatus'])
+        ->whereNumber('order')
         ->name('status');
 });
 

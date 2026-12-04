@@ -1,27 +1,33 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers\Web;
 
+use App\Http\Requests\OrderItem\StoreOrderItemRequest;
+use App\Http\Requests\OrderItem\UpdateOrderItemRequest;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\ProductVariant;
-use App\Services\OrderItemEditor;
+use App\Services\OrderItemService;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 
 class OrderItemViewController extends WebController
 {
-    public function index(Request $request)
+    public function __construct(private readonly OrderItemService $service) {}
+
+    public function index(Request $request): View
     {
-        Gate::authorize('viewAny', OrderItem::class);
-        $items = OrderItem::with(['order.customer', 'variant.product'])
-            ->when($request->user()->role !== 'admin', fn ($q) => $q->whereHas('order', fn ($o) => $o->where('customer_id', $request->user()->id)))
-            ->latest('id')->paginate(10);
+        $this->authorize('viewAny', OrderItem::class);
+        $items = $this->service->query($request->user())->latest('id')->paginate(10)->withQueryString();
 
         return view('order-items.index', compact('items'));
     }
 
-    public function show(Request $request, OrderItem $record)
+    public function show(Request $request, OrderItem $record): View
     {
         Gate::authorize('view', $record);
         $record->load(['order.customer', 'variant.product']);
@@ -29,7 +35,7 @@ class OrderItemViewController extends WebController
         return view('order-items.show', compact('record'));
     }
 
-    public function create(Request $request)
+    public function create(Request $request): View
     {
         Gate::authorize('create', OrderItem::class);
         $record = new OrderItem;
@@ -39,40 +45,37 @@ class OrderItemViewController extends WebController
         return view('order-items.create', compact('record', 'orders', 'variants'));
     }
 
-    public function store(Request $request, OrderItemEditor $editor)
+    public function store(StoreOrderItemRequest $request): RedirectResponse
     {
-        Gate::authorize('create', OrderItem::class);
-        $data = $request->validate([
-            'order_id' => ['required', 'integer', 'exists:orders,id'],
-            'variant_id' => ['required', 'integer', 'exists:product_variants,id'],
-            'quantity' => ['required', 'integer', 'min:1', 'max:100000'],
-        ]);
-        $editor->save(null, $data);
+        $this->authorize('create', OrderItem::class);
+        $data = $request->validated();
+        $this->authorize('update', Order::findOrFail($data['order_id']));
+        $this->service->save(null, $data);
 
-        return redirect()->route('ui.order-items.index')->with('success', 'Позицію замовлення створено; суму й залишок перераховано.');
+        return redirect()->route('ui.order-items.index')->with('success', 'Запис успішно створено.');
     }
 
-    public function edit(Request $request, OrderItem $record)
+    public function edit(Request $request, OrderItem $record): View
     {
         Gate::authorize('update', $record);
 
         return view('order-items.edit', compact('record'));
     }
 
-    public function update(Request $request, OrderItem $record, OrderItemEditor $editor)
+    public function update(UpdateOrderItemRequest $request, OrderItem $record): RedirectResponse
     {
-        Gate::authorize('update', $record);
-        $data = $request->validate(['quantity' => ['required', 'integer', 'min:1', 'max:100000']]);
-        $editor->save($record, $data);
+        $this->authorize('update', $record);
+        $data = $request->validated();
+        $this->service->save($record, $data);
 
-        return redirect()->route('ui.order-items.index')->with('success', 'Позицію замовлення оновлено; суму й залишок перераховано.');
+        return redirect()->route('ui.order-items.index')->with('success', 'Запис успішно оновлено.');
     }
 
-    public function destroy(Request $request, OrderItem $record, OrderItemEditor $editor)
+    public function destroy(Request $request, OrderItem $record): RedirectResponse
     {
-        Gate::authorize('delete', $record);
-        $editor->delete($record);
+        $this->authorize('delete', $record);
+        $this->service->delete($record);
 
-        return redirect()->route('ui.order-items.index')->with('success', 'Позицію замовлення видалено; залишок повернуто.');
+        return redirect()->route('ui.order-items.index')->with('success', 'Запис видалено або архівовано.');
     }
 }

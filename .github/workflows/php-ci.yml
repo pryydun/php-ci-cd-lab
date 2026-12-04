@@ -1,6 +1,7 @@
 name: Laravel CI
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - main
@@ -8,6 +9,7 @@ on:
       - feature/eloquent-migrations-relations
       - feature/blade-views-forms
       - feature/api-sanctum-swagger
+      - feature/clean-architecture-sentry
   pull_request:
     branches:
       - main
@@ -15,6 +17,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      SENTRY_LARAVEL_DSN: ""
 
     steps:
       - name: Checkout repository
@@ -47,6 +51,12 @@ jobs:
 
       - name: Generate OpenAPI documentation
         run: php artisan l5-swagger:generate
+
+      - name: Verify route caching
+        run: |
+          php artisan route:list
+          php artisan route:cache
+          php artisan route:clear
 
       - name: Run Laravel tests
         run: php artisan test

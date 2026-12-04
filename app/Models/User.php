@@ -40,6 +40,11 @@ class User extends Authenticatable
         ];
     }
 
+    public function isAdmin(): bool
+    {
+        return $this->is_active && in_array($this->role, ['admin', 'superadmin'], true);
+    }
+
     public function revokeApiTokens(): void
     {
         // User and its Customer subclass represent the same account in users.

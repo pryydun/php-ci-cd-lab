@@ -1,113 +1,81 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers\Web;
 
+use App\Http\Requests\Product\FilterProductRequest;
+use App\Http\Requests\Product\StoreProductRequest;
+use App\Http\Requests\Product\UpdateProductRequest;
 use App\Models\Category;
 use App\Models\Product;
+use App\Services\ProductService;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 
 class CatalogController extends WebController
 {
-    public function index(Request $request)
+    public function __construct(private readonly ProductService $service) {}
+
+    public function index(FilterProductRequest $request): View
     {
-
-        Gate::authorize('viewAny', Product::class);
-        $query = Product::with(['category', 'variants']);
-        if ($request->user()?->role !== 'admin') {
-            $query->where('is_active', true);
-        }
-
-        $filters = $request->validate([
-            'category_id' => ['nullable', 'integer', 'exists:categories,id'],
-            'size' => ['nullable', 'string', 'max:255'], 'color' => ['nullable', 'string', 'max:255'],
-            'min_price' => ['nullable', 'numeric', 'min:0'], 'max_price' => ['nullable', 'numeric', 'min:0'],
-        ]);
-        if ($request->filled('category_id')) {
-            $query->where('category_id', $filters['category_id']);
-        }
-        if ($request->anyFilled(['size', 'color', 'min_price', 'max_price'])) {
-            $query->whereHas('variants', function ($q) use ($request, $filters) {
-                foreach (['size', 'color'] as $field) {
-                    if ($request->filled($field)) {
-                        $q->where($field, $filters[$field]);
-                    }
-                }
-                if ($request->filled('min_price')) {
-                    $q->where('price', '>=', $filters['min_price']);
-                }
-                if ($request->filled('max_price')) {
-                    $q->where('price', '<=', $filters['max_price']);
-                }
-            });
-        }
-
-        $items = $query->latest('id')->paginate(10)->withQueryString();
+        $this->authorize('viewAny', Product::class);
+        $items = $this->service->getPaginatedList($request->validated(), $request->user()?->isAdmin() ?? false)->withQueryString();
         $categories = Category::where('is_active', true)->orderBy('name')->pluck('name', 'id');
 
         return view('catalog.index', compact('items', 'categories'));
     }
 
-    public function show(Request $request, Product $record)
+    public function show(Request $request, Product $record): View
     {
 
         Gate::authorize('view', $record);
         $record->load(['category', 'variants']);
-        abort_if($request->user()?->role !== 'admin' && ! $record->is_active, 404);
+        abort_if(! ($request->user()?->isAdmin() ?? false) && ! $record->is_active, 404);
 
         return view('catalog.show', compact('record'));
     }
 
-    public function create(Request $request)
+    public function create(Request $request): View
     {
         Gate::authorize('create', Product::class);
 
         return view('catalog.create', ['record' => new Product, 'options' => $this->options()]);
     }
 
-    public function store(Request $request)
+    public function store(StoreProductRequest $request): RedirectResponse
     {
-        Gate::authorize('create', Product::class);
-        $data = $request->validate($this->rules());
-        Product::create($data);
+        $this->authorize('create', Product::class);
+        $data = $request->validated();
+        $this->service->createProduct($data, $request->user());
 
         return redirect()->route('catalog.index')->with('success', 'Запис успішно створено.');
     }
 
-    public function edit(Request $request, Product $record)
+    public function edit(Request $request, Product $record): View
     {
         Gate::authorize('update', $record);
 
         return view('catalog.edit', ['record' => $record, 'options' => $this->options()]);
     }
 
-    public function update(Request $request, Product $record)
+    public function update(UpdateProductRequest $request, Product $record): RedirectResponse
     {
-        Gate::authorize('update', $record);
-        $data = $request->validate($this->rules($record));
-
-        $record->update($data);
+        $this->authorize('update', $record);
+        $data = $request->validated();
+        $this->service->updateProduct($record, $data);
 
         return redirect()->route('catalog.index')->with('success', 'Запис успішно оновлено.');
     }
 
-    public function destroy(Request $request, Product $record)
+    public function destroy(Request $request, Product $record): RedirectResponse
     {
-        Gate::authorize('delete', $record);
-        $record->update(['is_active' => false]);
+        $this->authorize('delete', $record);
+        $this->service->deleteProduct($record);
 
-        return redirect()->route('catalog.index')->with('success', 'Запис архівовано.');
-    }
-
-    private function rules(?Product $record = null): array
-    {
-        return [
-            'name' => ['required', 'string', 'min:3', 'max:255'],
-            'brand' => ['required', 'string', 'max:255'],
-            'description' => ['nullable', 'string', 'max:10000'],
-            'category_id' => ['nullable', 'integer', 'exists:categories,id'],
-            'is_active' => ['required', 'boolean'],
-        ];
+        return redirect()->route('catalog.index')->with('success', 'Запис видалено або архівовано.');
     }
 
     private function options(): array

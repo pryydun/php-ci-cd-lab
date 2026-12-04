@@ -7,6 +7,30 @@
 <a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
 </p>
 
+## Laboratory 9: architecture and monitoring
+
+Web controllers (`app/Http/Controllers/Web`) and API v1 controllers share domain
+FormRequests and services. Prices remain on product variants; product deletion
+archives the record and preserves order history. Product creation schedules
+`SendProductCreatedNotificationJob` only after the outermost transaction commits.
+
+For local development, configure the database in `.env`, run migrations and start
+`php artisan serve`. Use `php artisan queue:work --tries=3` to process the database
+queue. The default log mailer records product notifications locally.
+
+Set `SENTRY_LARAVEL_DSN` only in the local environment, then run
+`php artisan optimize:clear` and `php artisan sentry:test`. The authenticated,
+rate-limited `/diagnostics/sentry` route runs only in the local environment and
+accepts active synthetic accounts with an `@example.test` email. It intentionally
+returns HTTP 500. Never use customer identities for this diagnostic.
+
+Production configuration must provide its own environment secrets and a supervised
+queue worker. Trace sampling defaults to 0.1 outside local development; tune it to
+the deployment's traffic. Automated tests and CI force an empty Sentry DSN.
+
+Verification: `php artisan test`, `php vendor/bin/pint --test`,
+`php artisan route:cache`, and `php artisan route:clear`.
+
 ## About Laravel
 
 Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:

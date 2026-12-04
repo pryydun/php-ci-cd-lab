@@ -1,26 +1,31 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers\Web;
 
+use App\Http\Requests\Customer\StoreCustomerRequest;
+use App\Http\Requests\Customer\UpdateCustomerRequest;
 use App\Models\Customer;
+use App\Services\CustomerService;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Validation\Rule;
 
 class CustomerViewController extends WebController
 {
-    public function index(Request $request)
-    {
-        Gate::authorize('viewAny', Customer::class);
-        $query = Customer::with(['cart', 'orders']);
+    public function __construct(private readonly CustomerService $service) {}
 
-        $items = $query->latest('id')->paginate(10)->withQueryString();
+    public function index(Request $request): View
+    {
+        $this->authorize('viewAny', Customer::class);
+        $items = $this->service->query()->latest('id')->paginate(10)->withQueryString();
 
         return view('customers.index', compact('items'));
     }
 
-    public function show(Request $request, Customer $record)
+    public function show(Request $request, Customer $record): View
     {
         Gate::authorize('view', $record);
         $record->load(['cart', 'orders']);
@@ -28,68 +33,44 @@ class CustomerViewController extends WebController
         return view('customers.show', compact('record'));
     }
 
-    public function create(Request $request)
+    public function create(Request $request): View
     {
         Gate::authorize('create', Customer::class);
 
         return view('customers.create', ['record' => new Customer, 'options' => $this->options()]);
     }
 
-    public function store(Request $request)
+    public function store(StoreCustomerRequest $request): RedirectResponse
     {
-        Gate::authorize('create', Customer::class);
-        $data = $request->validate($this->rules());
-        Customer::create($data);
+        $this->authorize('create', Customer::class);
+        $data = $request->validated();
+        $this->service->create($data);
 
         return redirect()->route('ui.customers.index')->with('success', 'Запис успішно створено.');
     }
 
-    public function edit(Request $request, Customer $record)
+    public function edit(Request $request, Customer $record): View
     {
         Gate::authorize('update', $record);
 
         return view('customers.edit', ['record' => $record, 'options' => $this->options()]);
     }
 
-    public function update(Request $request, Customer $record)
+    public function update(UpdateCustomerRequest $request, Customer $record): RedirectResponse
     {
-        Gate::authorize('update', $record);
-        $data = $request->validate($this->rules($record));
-        if (empty($data['password'])) {
-            unset($data['password']);
-        }
-        DB::transaction(function () use ($record, $data) {
-            $record->update($data);
-            if (isset($data['password']) || ! $record->is_active) {
-                $record->revokeApiTokens();
-            }
-        });
+        $this->authorize('update', $record);
+        $data = $request->validated();
+        $this->service->update($record, $data);
 
         return redirect()->route('ui.customers.index')->with('success', 'Запис успішно оновлено.');
     }
 
-    public function destroy(Request $request, Customer $record)
+    public function destroy(Request $request, Customer $record): RedirectResponse
     {
-        Gate::authorize('delete', $record);
-        DB::transaction(function () use ($record) {
-            $record->update(['is_active' => false]);
-            $record->revokeApiTokens();
-        });
+        $this->authorize('delete', $record);
+        $this->service->delete($record);
 
-        return redirect()->route('ui.customers.index')->with('success', 'Покупця деактивовано; історію збережено.');
-    }
-
-    private function rules(?Customer $record = null): array
-    {
-        return [
-            'name' => ['required', 'string', 'min:3', 'max:255'],
-            'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($record?->id)],
-            'password' => [$record ? 'nullable' : 'required', 'string', 'min:8', 'max:255'],
-            'phone' => ['nullable', 'string', 'max:30'],
-            'default_address' => ['nullable', 'string', 'max:1000'],
-            'loyalty_code' => ['nullable', 'string', 'max:255', Rule::unique('users', 'loyalty_code')->ignore($record?->id)],
-            'is_active' => ['required', 'boolean'],
-        ];
+        return redirect()->route('ui.customers.index')->with('success', 'Запис видалено або архівовано.');
     }
 
     private function options(): array

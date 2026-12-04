@@ -1,29 +1,33 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers\Web;
 
+use App\Http\Requests\CartItem\StoreCartItemRequest;
+use App\Http\Requests\CartItem\UpdateCartItemRequest;
 use App\Models\Cart;
 use App\Models\CartItem;
 use App\Models\ProductVariant;
+use App\Services\CartItemService;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
 
 class CartItemViewController extends WebController
 {
-    public function index(Request $request)
+    public function __construct(private readonly CartItemService $service) {}
+
+    public function index(Request $request): View
     {
-        Gate::authorize('viewAny', CartItem::class);
-        $items = CartItem::with(['cart.customer', 'variant.product'])
-            ->when($request->user()->role !== 'admin', fn ($q) => $q->whereHas('cart', fn ($c) => $c->where('customer_id', $request->user()->id)))
-            ->latest('id')->paginate(10);
+        $this->authorize('viewAny', CartItem::class);
+        $items = $this->service->query($request->user())->latest('id')->paginate(10)->withQueryString();
 
         return view('cart-items.index', compact('items'));
     }
 
-    public function show(Request $request, CartItem $record)
+    public function show(Request $request, CartItem $record): View
     {
         Gate::authorize('view', $record);
         $record->load(['cart.customer', 'variant.product']);
@@ -31,68 +35,54 @@ class CartItemViewController extends WebController
         return view('cart-items.show', compact('record'));
     }
 
-    public function create(Request $request)
+    public function create(Request $request): View
     {
         Gate::authorize('create', CartItem::class);
 
         return $this->form($request, new CartItem, 'create');
     }
 
-    public function edit(Request $request, CartItem $record)
+    public function edit(Request $request, CartItem $record): View
     {
         Gate::authorize('update', $record);
 
         return $this->form($request, $record, 'edit');
     }
 
-    public function store(Request $request)
+    public function store(StoreCartItemRequest $request): RedirectResponse
     {
-        Gate::authorize('create', CartItem::class);
-        $this->save($request, new CartItem);
+        $this->authorize('create', CartItem::class);
+        $data = $request->validated();
+        $this->authorize('update', Cart::findOrFail($data['cart_id']));
+        $this->service->save(null, $data);
 
-        return redirect()->route('ui.cart-items.index')->with('success', 'Позицію кошика створено.');
+        return redirect()->route('ui.cart-items.index')->with('success', 'Запис успішно створено.');
     }
 
-    public function update(Request $request, CartItem $record)
+    public function update(UpdateCartItemRequest $request, CartItem $record): RedirectResponse
     {
-        Gate::authorize('update', $record);
-        $this->save($request, $record);
+        $this->authorize('update', $record);
+        $data = $request->validated();
+        $this->authorize('update', Cart::findOrFail($data['cart_id']));
+        abort_unless((int) $data['cart_id'] === $record->cart_id, 403);
+        $this->service->save($record, $data);
 
-        return redirect()->route('ui.cart-items.index')->with('success', 'Позицію кошика оновлено.');
+        return redirect()->route('ui.cart-items.index')->with('success', 'Запис успішно оновлено.');
     }
 
-    public function destroy(Request $request, CartItem $record)
+    public function destroy(Request $request, CartItem $record): RedirectResponse
     {
-        Gate::authorize('delete', $record);
-        $record->delete();
+        $this->authorize('delete', $record);
+        $this->service->delete($record);
 
-        return redirect()->route('ui.cart-items.index')->with('success', 'Позицію кошика видалено.');
+        return redirect()->route('ui.cart-items.index')->with('success', 'Запис видалено або архівовано.');
     }
 
     private function form(Request $request, CartItem $record, string $mode)
     {
-        $carts = Cart::with('customer')->when($request->user()->role !== 'admin', fn ($q) => $q->where('customer_id', $request->user()->id))->get()->mapWithKeys(fn ($c) => [$c->id => '#'.$c->id.' — '.$c->customer?->name]);
+        $carts = Cart::with('customer')->when(! $request->user()->isAdmin(), fn ($q) => $q->where('customer_id', $request->user()->id))->get()->mapWithKeys(fn ($c) => [$c->id => '#'.$c->id.' — '.$c->customer?->name]);
         $variants = ProductVariant::with('product')->get()->mapWithKeys(fn ($v) => [$v->id => $v->sku.' — '.$v->product->name]);
 
         return view('cart-items.'.$mode, compact('record', 'carts', 'variants'));
-    }
-
-    private function save(Request $request, CartItem $record): void
-    {
-        $data = $request->validate([
-            'cart_id' => ['required', 'integer', 'exists:carts,id'],
-            'variant_id' => ['required', 'integer', 'exists:product_variants,id', Rule::unique('cart_items', 'variant_id')->where('cart_id', $request->input('cart_id'))->ignore($record->id)],
-            'quantity' => ['required', 'integer', 'min:1', 'max:100000'],
-        ]);
-        DB::transaction(function () use ($record, $data) {
-            $cart = Cart::lockForUpdate()->findOrFail($data['cart_id']);
-            Gate::authorize('update', $cart);
-            abort_if($record->exists && $record->cart_id !== (int) $data['cart_id'], 403);
-            $variant = ProductVariant::with('product')->findOrFail($data['variant_id']);
-            if (! $variant->product->is_active || $variant->stock < $data['quantity']) {
-                throw ValidationException::withMessages(['quantity' => 'Товар недоступний або недостатній залишок.']);
-            }
-            $record->fill($data)->save();
-        });
     }
 }

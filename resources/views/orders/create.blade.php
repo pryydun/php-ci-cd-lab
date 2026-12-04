@@ -2,7 +2,7 @@
 @section('title', 'Оформлення замовлення')
 @section('content')
 <h1>Оформлення замовлення</h1>
-@if(auth()->user()->role === 'admin')
+@if(auth()->user()->isAdmin())
 <form method="GET" action="{{ route('ui.orders.create') }}"><x-form.select name="customer_id" label="Оберіть покупця та завантажте його кошик" :options="$customers" :value="$customerId" /><button class="btn btn-secondary mb-3">Завантажити кошик</button></form>
 @endif
 @if($cart && $cart->variants->isNotEmpty())
